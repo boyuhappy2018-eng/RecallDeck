@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>RecallDeck · 智能翻卡背词</title>
+
+  <!-- iOS & Mac PWA Meta -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="RecallDeck" />
+  <meta name="theme-color" content="#FFFFFF" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div id="brand-count" class="brand-badge">48</div>
+        <div class="brand-text">
+          <button id="btn-open-decks" type="button" class="deck-trigger" title="切换或管理词库">
+            <span id="deck-title" class="deck-trigger-title">IB Economics Definitions</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div id="deck-sub" class="brand-sub">先背一遍再翻卡测验</div>
+        </div>
+      </div>
+
+      <nav class="desktop-nav" aria-label="主导航">
+        <button id="tab-active" type="button" class="nav-btn">当前分组</button>
+        <button id="tab-sets" type="button" class="nav-btn">分组总览</button>
+        <button id="tab-all" type="button" class="nav-btn">全部词条</button>
+      </nav>
+
+      <div class="header-actions">
+        <button id="btn-open-import" type="button" class="icon-btn primary-accent" title="导入新词库">+ 导入词库</button>
+        <button id="btn-toggle-theme" type="button" class="icon-btn" title="切换浅色/深色主题" aria-label="切换主题"></button>
+      </div>
+    </div>
+
+    <!-- Global Mastery & Memory Status Strip -->
+    <div class="progress-strip">
+      <div class="progress-inner">
+        <div class="progress-left">
+          <span style="color:var(--text-muted);white-space:nowrap;">总进度</span>
+          <div class="progress-track">
+            <div id="global-bar" class="progress-fill" style="width:0%"></div>
+          </div>
+          <span id="global-text" class="progress-text">0 / 0 (0%)</span>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span id="storage-badge" class="storage-pill ok" title="记忆存储状态">已自动记忆</span>
+          <button id="btn-open-backup" type="button" class="text-link-btn">同步与更新</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Ephemeral Storage Warning -->
+  <div id="storage-warning" class="storage-warning hidden">
+    <div class="storage-warning-box">
+      <div>
+        <strong>提醒：当前预览环境可能无法持久保留背词记录</strong><br/>
+        <span id="storage-warning-detail">请使用桌面版 RecallDeck.app，或在 Safari 中打开网址并「添加到主屏幕」，即可永久保存所有进度与词库。</span>
+      </div>
+      <button id="btn-dismiss-warn" type="button" class="btn btn-sm btn-ghost">知道了</button>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="app-main">
+    <!-- VIEW 1: ACTIVE SET -->
+    <section id="view-active">
+      <div class="card-box control-bar">
+        <div class="set-info">
+          <span id="set-pill" class="pill pill-primary">Set 1</span>
+          <div style="min-width:0;">
+            <div id="set-title" class="set-title"></div>
+            <div id="set-sub" class="set-sub"></div>
+          </div>
+        </div>
+
+        <div class="control-right">
+          <select id="set-select" aria-label="切换复习组" class="select-input"></select>
+          <div class="segmented">
+            <button id="btn-phase-learn" type="button" class="seg-btn">1. 先背一遍</button>
+            <button id="btn-phase-quiz" type="button" class="seg-btn">2. 翻卡测验</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="active-stage"></div>
+    </section>
+
+    <!-- VIEW 2: SETS OVERVIEW -->
+    <section id="view-sets" class="hidden">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
+        <div>
+          <h2 id="sets-heading" style="margin:0;font-size:16px;font-weight:700;">分组计划</h2>
+          <p id="sets-desc" style="margin:3px 0 0;font-size:12.5px;color:var(--text-muted);"></p>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <select id="reshuffle-size" class="select-input" aria-label="每组词数">
+            <option value="6">每组 6 词</option>
+            <option value="8" selected>每组 8 词</option>
+            <option value="10">每组 10 词</option>
+            <option value="12">每组 12 词</option>
+            <option value="15">每组 15 词</option>
+          </select>
+          <button id="btn-reshuffle-deck" type="button" class="btn btn-sm btn-primary-soft">重新打乱分组</button>
+          <button id="btn-open-reset" type="button" class="btn btn-sm btn-danger-soft">重置本词库进度</button>
+        </div>
+      </div>
+      <div id="sets-grid" class="sets-grid"></div>
+    </section>
+
+    <!-- VIEW 3: ALL TERMS DIRECTORY -->
+    <section id="view-all" class="hidden">
+      <div class="card-box filter-bar">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="search-input" type="text" class="text-input" style="flex:1;min-width:190px;" placeholder="搜索英文词条、定义原文或得分点..." />
+          <button id="btn-add-single" type="button" class="btn btn-primary">+ 新增词条</button>
+        </div>
+        <div id="unit-filters" class="filter-pills"></div>
+      </div>
+      <div id="all-count" style="font-size:12px;color:var(--text-muted);margin:0 4px 10px;"></div>
+      <div id="all-list" class="stack-list"></div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="mobile-tabbar" aria-label="移动端导航">
+    <button id="mtab-active" type="button" class="tab-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/></svg>
+      <span>当前分组</span>
+    </button>
+    <button id="mtab-sets" type="button" class="tab-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span>分组总览</span>
+    </button>
+    <button id="mtab-all" type="button" class="tab-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>
+      <span>全部词条</span>
+    </button>
+    <button id="mtab-decks" type="button" class="tab-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span>词库管理</span>
+    </button>
+  </nav>
+
+  <!-- MODAL 1: IMPORT NEW DECK -->
+  <div id="import-modal" class="modal-backdrop hidden">
+    <div class="modal-sheet fade-in">
+      <div class="modal-header">
+        <h3 class="modal-title">导入单词与定义（自动打乱分组 + 自动拆得分点）</h3>
+        <button type="button" data-close-modal="import-modal" class="btn btn-sm btn-ghost">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;">
+          <div>
+            <label for="imp-name" style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">词库名称</label>
+            <input id="imp-name" type="text" class="text-input" placeholder="例如：Biology Unit 2 / SAT 高频词" />
+          </div>
+          <div>
+            <label for="imp-size" style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">每组词数</label>
+            <select id="imp-size" class="select-input" style="height:42px;">
+              <option value="6">6 词 / 组</option>
+              <option value="8" selected>8 词 / 组</option>
+              <option value="10">10 词 / 组</option>
+              <option value="12">12 词 / 组</option>
+              <option value="15">15 词 / 组</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="imp-dropzone" class="dropzone">
+          <input id="imp-file" type="file" accept=".txt,.csv,.tsv,.md,.json,.docx" class="hidden" />
+          <div style="font-size:13px;font-weight:600;color:var(--text);">点击选择文件，或拖拽到这里</div>
+          <div style="font-size:11.5px;color:var(--text-muted);margin-top:3px;">支持 Word (.docx) · Excel/CSV/TSV · Markdown · TXT · JSON</div>
+        </div>
+
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <label for="imp-text" style="font-size:12px;font-weight:600;">直接粘贴单词与定义（支持多种格式自动识别）</label>
+            <button id="btn-imp-example" type="button" style="font-size:11.5px;font-weight:600;color:var(--primary);">填入示例</button>
+          </div>
+          <textarea id="imp-text" rows="6" class="textarea-input" placeholder="支持以下任意格式，直接粘贴即可：&#10;1) 冒号/破折号：Opportunity cost: The value of the next best alternative...&#10;2) Excel/Quizlet 复制（Tab分隔）：Term[Tab]Definition&#10;3) 换行块：第一行写单词，第二行写定义，空一行写下一个&#10;4) 带章节标题（如 Unit 1.3）会自动按章节随机均分！"></textarea>
+        </div>
+
+        <div id="imp-preview-box" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+            <span id="imp-preview-summary" class="pill pill-success"></span>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text-secondary);">
+              <input id="imp-shuffle" type="checkbox" checked /> 自动打乱均分
+            </label>
+          </div>
+          <div id="imp-preview-list" class="preview-list"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" data-close-modal="import-modal" class="btn btn-ghost">取消</button>
+        <button id="btn-confirm-import" type="button" class="btn btn-primary" disabled>创建词库并开始背诵 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: DECK MANAGER -->
+  <div id="decks-modal" class="modal-backdrop hidden">
+    <div class="modal-sheet fade-in">
+      <div class="modal-header">
+        <h3 class="modal-title">我的词库（全部自动记忆保存）</h3>
+        <button type="button" data-close-modal="decks-modal" class="btn btn-sm btn-ghost">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div id="decks-list" class="stack-list"></div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button id="btn-decks-new" type="button" class="btn btn-primary">+ 导入新词库</button>
+        <button type="button" data-close-modal="decks-modal" class="btn btn-ghost">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: EDIT / ADD SINGLE CARD -->
+  <div id="card-modal" class="modal-backdrop hidden">
+    <div class="modal-sheet fade-in">
+      <div class="modal-header">
+        <h3 id="card-modal-title" class="modal-title">编辑词条</h3>
+        <button type="button" data-close-modal="card-modal" class="btn btn-sm btn-ghost">关闭</button>
+      </div>
+      <div class="modal-body">
+        <input id="edit-card-id" type="hidden" />
+        <div style="display:grid;grid-template-columns:1fr 120px;gap:10px;">
+          <div>
+            <label for="edit-term" style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">词条 / Term</label>
+            <input id="edit-term" type="text" class="text-input" placeholder="例如：Inflation" />
+          </div>
+          <div>
+            <label for="edit-unit" style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">章节（可选）</label>
+            <input id="edit-unit" type="text" class="text-input" placeholder="如 2.3" />
+          </div>
+        </div>
+        <div>
+          <label for="edit-def" style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">标准定义 / Definition</label>
+          <textarea id="edit-def" rows="4" class="textarea-input" placeholder="输入完整定义..."></textarea>
+        </div>
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <label for="edit-points" style="font-size:12px;font-weight:600;">必踩得分点（每行一个，留空则自动拆分）</label>
+            <button id="btn-auto-points" type="button" style="font-size:11.5px;font-weight:600;color:var(--primary);">自动从定义提取</button>
+          </div>
+          <textarea id="edit-points" rows="4" class="textarea-input" placeholder="每行写一个得分点..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button id="btn-delete-card" type="button" class="btn btn-danger-soft hidden">删除词条</button>
+        <div style="display:flex;gap:8px;margin-left:auto;">
+          <button type="button" data-close-modal="card-modal" class="btn btn-ghost">取消</button>
+          <button id="btn-save-card" type="button" class="btn btn-primary">保存修改</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: BACKUP & CROSS-DEVICE SYNC -->
+  <div id="backup-modal" class="modal-backdrop hidden">
+    <div class="modal-sheet fade-in">
+      <div class="modal-header">
+        <h3 class="modal-title">记忆存储 &amp; 手机电脑共享记忆</h3>
+        <button type="button" data-close-modal="backup-modal" class="btn btn-sm btn-ghost">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div id="storage-detail-card" class="def-box" style="font-size:13px;line-height:1.6;"></div>
+
+        <!-- Mac Host LAN Server Panel (shown inside Mac App or Local Server) -->
+        <div id="lan-host-panel" class="def-box hidden" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <strong style="font-size:13.5px;">同 Wi-Fi 手机同步（局域网共享）</strong>
+            <span id="lan-host-badge" class="pill pill-success">服务运行中</span>
+          </div>
+          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+            <img id="lan-qr-img" alt="手机扫码打开" style="width:124px;height:124px;border-radius:10px;border:1px solid var(--border);background:#FFF;padding:4px;" class="hidden" />
+            <div style="flex:1;min-width:200px;font-size:12.5px;color:var(--text-secondary);line-height:1.6;">
+              <div><strong>iPhone 扫码即用：</strong>手机与电脑连同一 Wi-Fi，用 iPhone 相机扫左侧二维码在 Safari 打开（可添加到主屏幕）。</div>
+              <div style="margin-top:4px;"><strong>同步地址：</strong><code id="lan-host-url" style="font-weight:700;color:var(--primary);">检测中...</code></div>
+              <div style="margin-top:4px;color:var(--text-muted);">手机端在网内点「立即与电脑同步」，或每背完一组会自动与电脑双向合并记忆。</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phone / Browser LAN Sync Client Panel -->
+        <div id="lan-client-panel" class="def-box hidden" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <strong style="font-size:13.5px;">同 Wi-Fi 与电脑共享记忆</strong>
+            <span id="lan-client-status" class="pill pill-slate">未连接</span>
+          </div>
+          <p style="margin:0;font-size:12px;color:var(--text-muted);">确保 Mac 上打开着 RecallDeck，且手机与 Mac 在同一 Wi-Fi 下，点下面按钮即可双向合并词库与进度。</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="lan-server-input" type="url" class="text-input" style="flex:1;min-width:180px;" placeholder="http://192.168.x.x:8792" />
+            <button id="btn-lan-sync-now" type="button" class="btn btn-primary">立即与电脑同步</button>
+          </div>
+        </div>
+
+        <!-- Built-in Software Update Panel -->
+        <div class="def-box" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:13px;">软件版本与在线更新</strong>
+              <span id="app-version-label" class="pill pill-slate" style="margin-left:6px;">v1.2.0</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btn-check-update" type="button" class="btn btn-sm btn-primary-soft">检查更新</button>
+              <a id="link-github-repo" href="https://github.com/boyuhappy2018-eng/RecallDeck" target="_blank" rel="noopener" class="btn btn-sm btn-ghost" style="text-decoration:none;">GitHub 仓库</a>
+            </div>
+          </div>
+          <div id="update-status-box" class="hidden" style="font-size:12.5px;color:var(--text-secondary);line-height:1.55;padding-top:4px;border-top:1px solid var(--border);"></div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <button id="btn-export-all" type="button" class="btn btn-ghost">导出全部备份 (.json)</button>
+          <button id="btn-export-deck" type="button" class="btn btn-ghost">仅导出当前词库</button>
+        </div>
+
+        <div class="def-box" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:13px;font-weight:600;">手动文件恢复（AirDrop / 本地备份）</div>
+          <input id="restore-file" type="file" accept=".json" class="hidden" />
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-trigger-restore" type="button" class="btn btn-primary-soft">选择 .json 备份恢复</button>
+            <button id="btn-copy-backup" type="button" class="btn btn-ghost">复制备份文本</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" data-close-modal="backup-modal" class="btn btn-primary">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: RESET CONFIRM -->
+  <div id="reset-modal" class="modal-backdrop hidden">
+    <div class="modal-sheet fade-in" style="max-width:400px;">
+      <div class="modal-header">
+        <h3 class="modal-title">确认重置当前词库进度？</h3>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;font-size:13.5px;color:var(--text-secondary);">将清空当前词库的已掌握记录、错题重练次数与当前测验队列，词条内容本身不会被删除。</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" data-close-modal="reset-modal" class="btn btn-ghost">取消</button>
+        <button id="btn-confirm-reset" type="button" class="btn btn-danger">确认重置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./default-deck.js"></script>
+  <script src="./storage.js"></script>
+  <script src="./sync.js"></script>
+  <script src="./importer.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

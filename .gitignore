@@ -1,0 +1,6 @@
+.DS_Store
+._*
+*.bak
+RecallDeck.app/
+*.zip
+__pycache__/
