@@ -47,15 +47,23 @@ class LocalWebSchemeHandler: NSObject, WKURLSchemeHandler {
 
 func mimeType(for ext: String) -> String {
     switch ext.lowercased() {
-    case "html": return "text/html; charset=utf-8"
-    case "css": return "text/css; charset=utf-8"
-    case "js": return "application/javascript; charset=utf-8"
-    case "json": return "application/json; charset=utf-8"
+    case "html": return "text/html"
+    case "css": return "text/css"
+    case "js": return "application/javascript"
+    case "json": return "application/json"
     case "png": return "image/png"
     case "svg": return "image/svg+xml"
     case "ico": return "image/x-icon"
     default: return "application/octet-stream"
     }
+}
+
+func httpContentType(for ext: String) -> String {
+    let base = mimeType(for: ext)
+    if base.hasPrefix("text/") || base.contains("javascript") || base.contains("json") {
+        return "\(base); charset=utf-8"
+    }
+    return base
 }
 
 func getWiFiIPv4Address() -> String? {
@@ -239,7 +247,7 @@ class LanSyncServer {
             let fileURL = webRoot.appendingPathComponent(rel).standardizedFileURL
             if fileURL.path.hasPrefix(webRoot.standardizedFileURL.path),
                let fileData = try? Data(contentsOf: fileURL) {
-                sendResponse(conn, status: "200 OK", contentType: mimeType(for: fileURL.pathExtension), body: fileData)
+                sendResponse(conn, status: "200 OK", contentType: httpContentType(for: fileURL.pathExtension), body: fileData)
                 return
             }
             sendResponse(conn, status: "404 Not Found", contentType: "text/plain", body: Data("Not Found".utf8))

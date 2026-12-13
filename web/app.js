@@ -1,7 +1,7 @@
 // RecallDeck — Core App Controller (Clean Minimalist Light-First Edition)
 
 (function () {
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.2.1';
   const GITHUB_REPO = 'boyuhappy2018-eng/RecallDeck';
   const PAGES_VERSION_URL = `https://${GITHUB_REPO.split('/')[0]}.github.io/${GITHUB_REPO.split('/')[1]}/version.json`;
   const { shuffle, extractScoringPoints, parseTextToCards, extractTextFromDocx, buildStratifiedSets, computeSetsMeta } = window.RecallImporter;

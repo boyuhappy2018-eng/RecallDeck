@@ -1,7 +1,7 @@
 {
-  "version": "1.2.0",
-  "releasedAt": "2026-12-12",
-  "notes": "1. 为 RecallDeck 分配专属端口 8792，彻底避免与 DailyReading (8765) 冲突；\n2. 修复 iCloud 桌面属性导致的签名拦截，同步安装至 /Applications；\n3. 新增内置检查更新与 Mac 一键自动升级功能。",
+  "version": "1.2.1",
+  "releasedAt": "2026-12-13",
+  "notes": "1. 修复 Mac 版 WKWebView 将 HTML 显示为源码的 MIME 类型问题；\n2. 保留专属端口 8792 与全部原有记忆数据。",
   "repo": "boyuhappy2018-eng/RecallDeck",
   "releaseUrl": "https://github.com/boyuhappy2018-eng/RecallDeck/releases/latest",
   "macZipUrl": "https://github.com/boyuhappy2018-eng/RecallDeck/releases/latest/download/RecallDeck-macOS.zip",
